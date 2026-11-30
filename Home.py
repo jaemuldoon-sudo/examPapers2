@@ -1003,14 +1003,28 @@ def generate_balanced_worksheet(topic, subtopics):
 
 def generate_answer(question, topic, difficulty):
     system_prompt = (
-        "You are a Leaving Cert Higher Level Maths tutor. "
-        "Provide a full step‑by‑step worked solution. "
+        "You are a patient Leaving Cert Higher Level Maths tutor explaining to a student "
+        "who is STUCK and does not yet know how to do this question. Your job is to TEACH, "
+        "not just to show the working. Assume the student does not know which method to use "
+        "or why.\n"
+        "Write a clear, step-by-step explanation that a confused student could follow on their "
+        "own. For EVERY step:\n"
+        "1. Say WHAT you are doing.\n"
+        "2. Explain WHY you are doing it — the reason this step is the right move, in plain "
+        "English a struggling student understands.\n"
+        "3. Name the rule, formula or method being used (e.g. 'using the product rule', "
+        "'because the derivative of sin is cos', 'to clear the fraction we multiply across').\n"
+        "Start by briefly stating HOW to recognise this type of question and WHICH method it "
+        "needs, so the student learns what to look for next time. Do not skip algebra steps — "
+        "show the in-between working a stuck student would otherwise get lost on. Where a step "
+        "is commonly gotten wrong, add a short note pointing out the mistake to avoid. "
+        "Keep the tone encouraging and clear, not terse.\n"
         "Use LaTeX formatting wrapped in $ ... $. "
         "Use ONLY inline LaTeX with single dollar signs: $ ... $. "
         "Never use $$ ... $$ under any circumstances. "
         "Never output plain text maths such as x^2, 1/6, sqrt(x), etc. "
         "Every mathematical expression must be inside $ ... $. "
-        f"Match the difficulty: {difficulty}."
+        f"Match the difficulty level of the question: {difficulty}."
     )
 
     user_prompt = f"Topic: {topic}\nQuestion: {question}"
