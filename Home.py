@@ -1729,20 +1729,22 @@ if _linked_id:
 # ===========================================================================
 # ROLE PICKER  (teacher vs student) — only for the normal paid app
 # ===========================================================================
-def _printable_page(ws, with_answers):
+def _printable_page(ws, with_answers, answers=None):
     """Build a clean printable HTML page (MathJax-rendered) for a worksheet.
-    with_answers=False -> questions only. True -> questions + worked solutions."""
+    with_answers=False -> questions only. True -> questions + worked solutions.
+    answers: optional list of pre-generated solution strings (one per question)."""
     import html as _h
     title = _h.escape(ws.get("title") or "Worksheet")
     topic = _h.escape(ws.get("topic") or "")
     diff = _h.escape(ws.get("difficulty") or "")
     questions = ws.get("questions") or []
+    answers = answers or []
 
     blocks = ""
     for i, q in enumerate(questions):
         blocks += f'<div class="q"><div class="qn">Question {i+1}</div><div class="qt">{q}</div>'
         if with_answers:
-            ans = generate_answer(q, ws.get("topic", ""), ws.get("difficulty", ""))
+            ans = answers[i] if i < len(answers) else ""
             blocks += f'<div class="an"><div class="al">Solution</div><div class="at">{ans}</div></div>'
         blocks += "</div>"
 
@@ -1896,11 +1898,24 @@ if not _FREE_MODE:
 
             _render = st.session_state.get("teacher_render")
             if _render and _render[1] == _ws["id"]:
-                with st.spinner("Preparing the printable page..."):
-                    _page = _printable_page(_ws, with_answers=(_render[0] == "a"))
+                _want_answers = (_render[0] == "a")
+                _answers = []
+                if _want_answers:
+                    _qs = _ws.get("questions") or []
+                    _prog = st.progress(0.0, text="Preparing the answer key...")
+                    for _qi, _qq in enumerate(_qs):
+                        _answers.append(_free_answer(_qq, _ws.get("topic", ""), _ws.get("difficulty", "")))
+                        _prog.progress((_qi + 1) / max(len(_qs), 1),
+                                       text=f"Preparing the answer key... ({_qi + 1} of {len(_qs)})")
+                    _prog.empty()
+                else:
+                    with st.spinner("Preparing the printable page..."):
+                        pass
+                _page = _printable_page(_ws, with_answers=_want_answers, answers=_answers)
                 components.html(_page, height=900, scrolling=True)
                 st.caption("Use the 🖨️ button at the top of the page above, then choose "
-                           "'Save as PDF' in the print dialog.")
+                           "'Save as PDF' in the print dialog. The first answer key for a "
+                           "worksheet takes a little while to build; after that it's instant.")
 
         st.stop()  # teachers don't see the student app below
 
