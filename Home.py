@@ -732,7 +732,8 @@ if not _FREE_MODE:
             background:#ffffff; border-radius:18px; padding:30px 24px;
             box-shadow:0 6px 22px rgba(18,50,79,0.10);
             text-align:center; border:1px solid #eef2f7; margin-bottom:8px;
-            min-height:230px;
+            height:260px;
+            display:flex; flex-direction:column; align-items:center; justify-content:center;
           }
           .role-card .emoji { font-size:3.4rem; line-height:1; }
           .role-card.teacher { background:linear-gradient(160deg,#eaf1fb 0%,#ffffff 60%); }
