@@ -1532,6 +1532,27 @@ def _free_answer(question, topic, difficulty):
     return generate_answer(question, topic, difficulty)
 
 
+def generate_final_answer(question, topic, difficulty):
+    """Final answer(s) ONLY — no working, no steps, no methodology. Teacher marking key."""
+    system_prompt = (
+        "You are a Leaving Cert Higher Level Maths tutor producing a MARKING KEY. "
+        "Give ONLY the final answer(s) to the question. Do NOT show any working, steps, "
+        "method, reasoning or explanation of any kind. Output just the result. "
+        "If the question has parts (a), (b), (c), give the final answer for each part, "
+        "labelled, one per line. Keep it as short as possible. "
+        "Use LaTeX wrapped in $ ... $ for every mathematical expression. "
+        "Use ONLY inline LaTeX with single dollar signs: $ ... $. Never use $$ ... $$. "
+        "Never output plain-text maths such as x^2, 1/6, sqrt(x)."
+    )
+    user_prompt = f"Topic: {topic}\nQuestion: {question}"
+    return call_claude(system_prompt, user_prompt)
+
+
+@st.cache_data(ttl=None, show_spinner=False)
+def _final_answer(question, topic, difficulty):
+    return generate_final_answer(question, topic, difficulty)
+
+
 @st.cache_data(ttl=None, show_spinner=False)
 def _free_similar(question, topic, difficulty, subtopics):
     # One "More Like This" question per free question, shared by all visitors,
@@ -1745,7 +1766,7 @@ def _printable_page(ws, with_answers, answers=None):
         blocks += f'<div class="q"><div class="qn">Question {i+1}</div><div class="qt">{q}</div>'
         if with_answers:
             ans = answers[i] if i < len(answers) else ""
-            blocks += f'<div class="an"><div class="al">Solution</div><div class="at">{ans}</div></div>'
+            blocks += f'<div class="an"><div class="al">Answer</div><div class="at">{ans}</div></div>'
         blocks += "</div>"
 
     kind = "Answer Key" if with_answers else "Questions"
@@ -1904,7 +1925,7 @@ if not _FREE_MODE:
                     _qs = _ws.get("questions") or []
                     _prog = st.progress(0.0, text="Preparing the answer key...")
                     for _qi, _qq in enumerate(_qs):
-                        _answers.append(_free_answer(_qq, _ws.get("topic", ""), _ws.get("difficulty", "")))
+                        _answers.append(_final_answer(_qq, _ws.get("topic", ""), _ws.get("difficulty", "")))
                         _prog.progress((_qi + 1) / max(len(_qs), 1),
                                        text=f"Preparing the answer key... ({_qi + 1} of {len(_qs)})")
                     _prog.empty()
