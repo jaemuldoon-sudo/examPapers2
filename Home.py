@@ -1026,19 +1026,48 @@ def format_template_for_prompt(templates):
 # -----------------------------
 # Claude CALL
 # -----------------------------
-def call_claude(system_prompt, user_prompt):
-    response = client.messages.create(
-        model="claude-sonnet-5",
-        max_tokens=8192,
-        system=system_prompt,
-        messages=[
-            {"role": "user", "content": user_prompt}
-        ]
-    )
-    return "".join(
-        block.text for block in response.content
-        if block.type == "text"
-    )
+class BusyError(Exception):
+    """Raised when the AI service is rate-limited/overloaded after retries."""
+    pass
+
+
+def call_claude(system_prompt, user_prompt, _max_retries=4):
+    """Call the model with retry + exponential backoff for transient errors
+    (rate limits, overloaded, timeouts). Raises BusyError if it keeps failing,
+    so the UI can show a friendly 'try again' message instead of crashing."""
+    delay = 1.5
+    last_err = None
+    for _attempt in range(_max_retries):
+        try:
+            response = client.messages.create(
+                model="claude-sonnet-5",
+                max_tokens=8192,
+                system=system_prompt,
+                messages=[{"role": "user", "content": user_prompt}],
+            )
+            return "".join(
+                block.text for block in response.content
+                if block.type == "text"
+            )
+        except Exception as e:
+            last_err = e
+            msg = str(e).lower()
+            transient = any(s in msg for s in (
+                "429", "rate", "overloaded", "529", "timeout", "timed out",
+                "connection", "temporarily", "503", "502"
+            ))
+            if transient and _attempt < _max_retries - 1:
+                time.sleep(delay)
+                delay *= 2  # exponential backoff: 1.5s, 3s, 6s...
+                continue
+            # not transient, or out of retries
+            if transient:
+                raise BusyError(
+                    "The question generator is very busy right now. "
+                    "Please wait a few seconds and try again."
+                ) from e
+            raise
+    raise BusyError("The question generator is very busy right now. Please try again.") from last_err
 
 
 # -----------------------------
@@ -1928,14 +1957,19 @@ if not _FREE_MODE:
                 _src_qs = _ws.get("questions") or []
                 _newq = []
                 _gp = st.progress(0.0, text="Generating a new version...")
-                for _gi, _gq in enumerate(_src_qs):
-                    _newq.append(generate_similar_question(
-                        _gq, _ws.get("topic", ""), _ws.get("difficulty", ""),
-                        _ws.get("subtopics"), avoid=[_gq]
-                    ))
-                    _gp.progress((_gi + 1) / max(len(_src_qs), 1),
-                                 text=f"Generating a new version... ({_gi + 1} of {len(_src_qs)})")
-                _gp.empty()
+                try:
+                    for _gi, _gq in enumerate(_src_qs):
+                        _newq.append(generate_similar_question(
+                            _gq, _ws.get("topic", ""), _ws.get("difficulty", ""),
+                            _ws.get("subtopics"), avoid=[_gq]
+                        ))
+                        _gp.progress((_gi + 1) / max(len(_src_qs), 1),
+                                     text=f"Generating a new version... ({_gi + 1} of {len(_src_qs)})")
+                    _gp.empty()
+                except BusyError:
+                    _gp.empty()
+                    st.warning("⏳ Very busy right now. Please wait a few seconds and try again.")
+                    st.stop()
                 st.session_state["teacher_generated"] = {
                     "_source_id": _ws["id"],
                     "id": f"gen_{_ws['id']}",
@@ -1960,11 +1994,16 @@ if not _FREE_MODE:
                 if _want_answers:
                     _qs = _active.get("questions") or []
                     _prog = st.progress(0.0, text="Preparing the answer key...")
-                    for _qi, _qq in enumerate(_qs):
-                        _answers.append(_final_answer(_qq, _active.get("topic", ""), _active.get("difficulty", "")))
-                        _prog.progress((_qi + 1) / max(len(_qs), 1),
-                                       text=f"Preparing the answer key... ({_qi + 1} of {len(_qs)})")
-                    _prog.empty()
+                    try:
+                        for _qi, _qq in enumerate(_qs):
+                            _answers.append(_final_answer(_qq, _active.get("topic", ""), _active.get("difficulty", "")))
+                            _prog.progress((_qi + 1) / max(len(_qs), 1),
+                                           text=f"Preparing the answer key... ({_qi + 1} of {len(_qs)})")
+                        _prog.empty()
+                    except BusyError:
+                        _prog.empty()
+                        st.warning("⏳ Very busy right now. Please wait a few seconds and try again.")
+                        st.stop()
                 _page = _printable_page(_active, with_answers=_want_answers, answers=_answers)
                 components.html(_page, height=900, scrolling=True)
                 st.caption("Use the 🖨️ button at the top of the page above, then choose "
@@ -2011,20 +2050,28 @@ with main_tab1:
     # Row 1 — Difficulty
     c1, c2, c3 = st.columns(3)
 
+    def _safe_generate(diff):
+        try:
+            with st.spinner("Generating your questions..."):
+                st.session_state.questions = generate_worksheet(topic, subtopics, diff)
+                st.session_state.difficulty = diff
+        except BusyError:
+            st.warning("⏳ The question generator is very busy right now. "
+                       "Please wait a few seconds and tap the button again.")
+        except Exception:
+            st.error("Something went wrong generating the questions. Please try again.")
+
     with c1:
         if st.button("Easy", use_container_width=True):
-            st.session_state.difficulty = "Easy"
-            st.session_state.questions = generate_worksheet(topic, subtopics, "Easy")
+            _safe_generate("Easy")
 
     with c2:
         if st.button("Medium", use_container_width=True):
-            st.session_state.difficulty = "Medium"
-            st.session_state.questions = generate_worksheet(topic, subtopics, "Medium")
+            _safe_generate("Medium")
 
     with c3:
         if st.button("Hard", use_container_width=True):
-            st.session_state.difficulty = "Hard"
-            st.session_state.questions = generate_worksheet(topic, subtopics, "Hard")
+            _safe_generate("Hard")
 
     # Row 2 — Exam Style
     c4, = st.columns(1)
