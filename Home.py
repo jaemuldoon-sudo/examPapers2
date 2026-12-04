@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import re
 import os
 import json
@@ -651,8 +652,139 @@ if not _FREE_MODE:
         if st.button("Log out"):
             _auth_logout()
             st.rerun()
+
 # ===========================================================================
-# END GATE — your normal app runs below, only for logged-in + paid users
+# ROLE PICKER  (teacher vs student) — only for the normal paid app
+# ===========================================================================
+def _printable_page(ws, with_answers):
+    """Build a clean printable HTML page (MathJax-rendered) for a worksheet.
+    with_answers=False -> questions only. True -> questions + worked solutions."""
+    import html as _h
+    title = _h.escape(ws.get("title") or "Worksheet")
+    topic = _h.escape(ws.get("topic") or "")
+    diff = _h.escape(ws.get("difficulty") or "")
+    questions = ws.get("questions") or []
+
+    blocks = ""
+    for i, q in enumerate(questions):
+        blocks += f'<div class="q"><div class="qn">Question {i+1}</div><div class="qt">{q}</div>'
+        if with_answers:
+            ans = generate_answer(q, ws.get("topic", ""), ws.get("difficulty", ""))
+            blocks += f'<div class="an"><div class="al">Solution</div><div class="at">{ans}</div></div>'
+        blocks += "</div>"
+
+    kind = "Answer Key" if with_answers else "Questions"
+    return f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+MathJax = {{ tex: {{ inlineMath: [['$','$']] }}, svg: {{ fontCache: 'global' }} }};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js"></script>
+<style>
+  body {{ font-family: Georgia, 'Times New Roman', serif; color:#111; max-width:800px; margin:0 auto; padding:24px; }}
+  .head {{ border-bottom:3px solid #12324f; padding-bottom:12px; margin-bottom:20px; }}
+  .brand {{ color:#12324f; font-weight:bold; font-size:20px; }}
+  .title {{ font-size:24px; font-weight:bold; margin:6px 0 2px 0; }}
+  .meta {{ color:#555; font-size:14px; }}
+  .kind {{ display:inline-block; background:#12324f; color:#fff; font-size:12px; padding:3px 10px; border-radius:12px; margin-top:6px; }}
+  .q {{ margin:0 0 22px 0; padding-bottom:14px; border-bottom:1px solid #eee; }}
+  .qn {{ font-weight:bold; color:#12324f; margin-bottom:6px; }}
+  .qt {{ font-size:16px; line-height:1.6; }}
+  .an {{ margin-top:12px; background:#f6f8fb; border-left:3px solid #0074d4; padding:10px 14px; border-radius:0 8px 8px 0; }}
+  .al {{ font-weight:bold; color:#0074d4; font-size:13px; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; }}
+  .at {{ font-size:15px; line-height:1.6; }}
+  .printbar {{ position:sticky; top:0; background:#fff; padding:10px 0; margin-bottom:10px; text-align:center; }}
+  .printbtn {{ background:#ffd23f; color:#12324f; border:none; font-weight:bold; font-size:16px; padding:12px 28px; border-radius:8px; cursor:pointer; }}
+  @media print {{ .printbar {{ display:none; }} body {{ padding:0; }} }}
+</style>
+</head>
+<body>
+  <div class="printbar"><button class="printbtn" onclick="window.print()">🖨️ Print / Save as PDF</button></div>
+  <div class="head">
+    <div class="brand">aiMATHS</div>
+    <div class="title">{title}</div>
+    <div class="meta">{topic} · {diff}</div>
+    <div class="kind">{kind}</div>
+  </div>
+  {blocks}
+  <div style="margin-top:30px;color:#999;font-size:12px;text-align:center;">aimaths.ie</div>
+</body>
+</html>"""
+
+
+if not _FREE_MODE:
+    st.session_state.setdefault("role", None)
+
+    if st.session_state.role is None:
+        st.title("Welcome to aiMATHS")
+        st.write("How are you using aiMATHS today?")
+        _rc1, _rc2 = st.columns(2)
+        with _rc1:
+            if st.button("👩‍🏫 I'm a Teacher", use_container_width=True):
+                st.session_state.role = "teacher"
+                st.rerun()
+        with _rc2:
+            if st.button("🎓 I'm a Student", use_container_width=True):
+                st.session_state.role = "student"
+                st.rerun()
+        st.caption("You can switch at any time.")
+        st.stop()
+
+    # a small bar to switch role
+    _rsw1, _rsw2 = st.columns([4, 1])
+    with _rsw2:
+        if st.button("Switch role"):
+            st.session_state.role = None
+            st.rerun()
+
+    # -----------------------------------------------------------------------
+    # TEACHER SECTION — browse worksheets, download Questions / Answer Key PDF
+    # -----------------------------------------------------------------------
+    if st.session_state.role == "teacher":
+        st.title("👩‍🏫 Teacher — Worksheets")
+        st.write("Pick a worksheet, then open the printable page and use your browser's "
+                 "**Print → Save as PDF**. One version has questions only; the other has "
+                 "questions with full worked solutions.")
+        try:
+            _tsheets = load_shared_worksheets(n=50)
+        except Exception as e:
+            _tsheets = []
+            st.error(f"Couldn't load worksheets: {e}")
+
+        if not _tsheets:
+            st.info("No worksheets available yet.")
+        else:
+            _opts = {f"{w.get('title','Worksheet')}  ·  {w.get('topic','')} ({w.get('difficulty','')})": w
+                     for w in _tsheets}
+            _choice = st.selectbox("Choose a worksheet", list(_opts.keys()))
+            _ws = _opts[_choice]
+
+            _d1, _d2 = st.columns(2)
+            with _d1:
+                _show_q = st.button("📄 Open Questions (print / save PDF)", use_container_width=True)
+            with _d2:
+                _show_a = st.button("📝 Open Answer Key (questions + solutions)", use_container_width=True)
+
+            if _show_q:
+                st.session_state["teacher_render"] = ("q", _ws["id"])
+            if _show_a:
+                st.session_state["teacher_render"] = ("a", _ws["id"])
+
+            _render = st.session_state.get("teacher_render")
+            if _render and _render[1] == _ws["id"]:
+                with st.spinner("Preparing the printable page..."):
+                    _page = _printable_page(_ws, with_answers=(_render[0] == "a"))
+                components.html(_page, height=900, scrolling=True)
+                st.caption("Use the 🖨️ button at the top of the page above, then choose "
+                           "'Save as PDF' in the print dialog.")
+
+        st.stop()  # teachers don't see the student app below
+
+# ===========================================================================
+# END GATE — your normal app runs below, only for logged-in + paid STUDENTS
 # ===========================================================================
 
 
