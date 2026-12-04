@@ -1906,37 +1906,67 @@ if not _FREE_MODE:
             _choice = st.selectbox("Choose a worksheet", list(_opts.keys()))
             _ws = _opts[_choice]
 
+            # If the teacher generated a parallel version of THIS worksheet, use it.
+            _gen = st.session_state.get("teacher_generated")
+            _active = _ws
+            if _gen and _gen.get("_source_id") == _ws["id"]:
+                _active = _gen
+                st.success("Showing a new version of this worksheet (same questions, new numbers). "
+                           "The downloads below are for this new version.")
+
             _d1, _d2 = st.columns(2)
             with _d1:
                 _show_q = st.button("📄 Open Questions (print / save PDF)", use_container_width=True)
             with _d2:
-                _show_a = st.button("📝 Open Answer Key (questions + solutions)", use_container_width=True)
+                _show_a = st.button("📝 Open Answer Key (answers only)", use_container_width=True)
+
+            # Generate-another button
+            if st.button("🔄 Generate another like this (same questions, new numbers)",
+                         use_container_width=True):
+                _src_qs = _ws.get("questions") or []
+                _newq = []
+                _gp = st.progress(0.0, text="Generating a new version...")
+                for _gi, _gq in enumerate(_src_qs):
+                    _newq.append(generate_similar_question(
+                        _gq, _ws.get("topic", ""), _ws.get("difficulty", ""),
+                        _ws.get("subtopics")
+                    ))
+                    _gp.progress((_gi + 1) / max(len(_src_qs), 1),
+                                 text=f"Generating a new version... ({_gi + 1} of {len(_src_qs)})")
+                _gp.empty()
+                st.session_state["teacher_generated"] = {
+                    "_source_id": _ws["id"],
+                    "id": f"gen_{_ws['id']}",
+                    "title": (_ws.get("title") or "Worksheet") + " (new version)",
+                    "topic": _ws.get("topic", ""),
+                    "difficulty": _ws.get("difficulty", ""),
+                    "subtopics": _ws.get("subtopics"),
+                    "questions": _newq,
+                }
+                st.session_state.pop("teacher_render", None)
+                st.rerun()
 
             if _show_q:
-                st.session_state["teacher_render"] = ("q", _ws["id"])
+                st.session_state["teacher_render"] = ("q", _active["id"])
             if _show_a:
-                st.session_state["teacher_render"] = ("a", _ws["id"])
+                st.session_state["teacher_render"] = ("a", _active["id"])
 
             _render = st.session_state.get("teacher_render")
-            if _render and _render[1] == _ws["id"]:
+            if _render and _render[1] == _active["id"]:
                 _want_answers = (_render[0] == "a")
                 _answers = []
                 if _want_answers:
-                    _qs = _ws.get("questions") or []
+                    _qs = _active.get("questions") or []
                     _prog = st.progress(0.0, text="Preparing the answer key...")
                     for _qi, _qq in enumerate(_qs):
-                        _answers.append(_final_answer(_qq, _ws.get("topic", ""), _ws.get("difficulty", "")))
+                        _answers.append(_final_answer(_qq, _active.get("topic", ""), _active.get("difficulty", "")))
                         _prog.progress((_qi + 1) / max(len(_qs), 1),
                                        text=f"Preparing the answer key... ({_qi + 1} of {len(_qs)})")
                     _prog.empty()
-                else:
-                    with st.spinner("Preparing the printable page..."):
-                        pass
-                _page = _printable_page(_ws, with_answers=_want_answers, answers=_answers)
+                _page = _printable_page(_active, with_answers=_want_answers, answers=_answers)
                 components.html(_page, height=900, scrolling=True)
                 st.caption("Use the 🖨️ button at the top of the page above, then choose "
-                           "'Save as PDF' in the print dialog. The first answer key for a "
-                           "worksheet takes a little while to build; after that it's instant.")
+                           "'Save as PDF' in the print dialog.")
 
         st.stop()  # teachers don't see the student app below
 
