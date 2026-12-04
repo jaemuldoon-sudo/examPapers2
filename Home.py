@@ -719,18 +719,65 @@ if not _FREE_MODE:
     st.session_state.setdefault("role", None)
 
     if st.session_state.role is None:
-        st.title("Welcome to aiMATHS")
-        st.write("How are you using aiMATHS today?")
+        st.markdown("""
+        <style>
+          .role-hero {
+            text-align:center; padding:28px 16px 10px 16px;
+          }
+          .role-hero h1 {
+            font-size:2.4rem; color:#12324f; margin:0 0 6px 0; letter-spacing:1px;
+          }
+          .role-hero p { color:#5b6b7c; font-size:1.15rem; margin:0; }
+          .role-card {
+            background:#ffffff; border-radius:18px; padding:30px 24px;
+            box-shadow:0 6px 22px rgba(18,50,79,0.10);
+            text-align:center; border:1px solid #eef2f7; margin-bottom:8px;
+            min-height:230px;
+          }
+          .role-card .emoji { font-size:3.4rem; line-height:1; }
+          .role-card.teacher { background:linear-gradient(160deg,#eaf1fb 0%,#ffffff 60%); }
+          .role-card.student { background:linear-gradient(160deg,#fff6e0 0%,#ffffff 60%); }
+          .role-card h2 { color:#12324f; font-size:1.5rem; margin:14px 0 8px 0; }
+          .role-card p { color:#5b6b7c; font-size:1rem; margin:0; line-height:1.5; }
+          /* make the Streamlit buttons under the cards big and bold */
+          div[data-testid="stButton"] button {
+            font-size:1.15rem !important; font-weight:700 !important;
+            padding:0.85rem 1rem !important; border-radius:10px !important;
+            width:100% !important;
+          }
+          .block-container { max-width: 820px; }
+        </style>
+        <div class="role-hero">
+          <h1>aiMATHS</h1>
+          <p>Welcome! How are you using aiMATHS today?</p>
+        </div>
+        """, unsafe_allow_html=True)
+
         _rc1, _rc2 = st.columns(2)
         with _rc1:
-            if st.button("👩‍🏫 I'm a Teacher", use_container_width=True):
+            st.markdown("""
+            <div class="role-card teacher">
+              <div class="emoji">👩‍🏫</div>
+              <h2>I'm a Teacher</h2>
+              <p>Browse worksheets and download them as printable PDFs — questions, or a full answer key with worked solutions.</p>
+            </div>
+            """, unsafe_allow_html=True)
+            if st.button("Continue as Teacher →", use_container_width=True, key="role_teacher"):
                 st.session_state.role = "teacher"
                 st.rerun()
         with _rc2:
-            if st.button("🎓 I'm a Student", use_container_width=True):
+            st.markdown("""
+            <div class="role-card student">
+              <div class="emoji">🎓</div>
+              <h2>I'm a Student</h2>
+              <p>Practise unlimited exam-style questions and worksheets, each with a full step-by-step solution.</p>
+            </div>
+            """, unsafe_allow_html=True)
+            if st.button("Continue as Student →", use_container_width=True, key="role_student"):
                 st.session_state.role = "student"
                 st.rerun()
-        st.caption("You can switch at any time.")
+
+        st.markdown("<p style='text-align:center;color:#9aa7b4;margin-top:18px;'>You can switch between Teacher and Student at any time.</p>", unsafe_allow_html=True)
         st.stop()
 
     # a small bar to switch role
