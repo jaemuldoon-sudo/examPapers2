@@ -1794,7 +1794,7 @@ MathJax = {{ tex: {{ inlineMath: [['$','$']] }}, svg: {{ fontCache: 'global' }} 
   .an {{ margin-top:12px; background:#f6f8fb; border-left:3px solid #0074d4; padding:10px 14px; border-radius:0 8px 8px 0; }}
   .al {{ font-weight:bold; color:#0074d4; font-size:13px; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; }}
   .at {{ font-size:15px; line-height:1.6; }}
-  .printbar {{ position:sticky; top:0; background:#fff; padding:10px 0; margin-bottom:10px; text-align:center; }}
+  .printbar {{ position:sticky; top:0; z-index:1000; background:#ffffff; padding:14px 0; margin-bottom:10px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,0.12); }}
   .printbtn {{ background:#ffd23f; color:#12324f; border:none; font-weight:bold; font-size:16px; padding:12px 28px; border-radius:8px; cursor:pointer; }}
   @media print {{ .printbar {{ display:none; }} body {{ padding:0; }} }}
 </style>
