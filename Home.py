@@ -1212,7 +1212,9 @@ def generate_similar_question(question, topic, difficulty, subtopics=None, avoid
         "Rewrite the student's question with NEW NUMERICAL VALUES ONLY. "
         "Keep everything else the same: the same wording, the same parts (a), (b), (c) "
         "in the same order, the same structure and the same instructions. "
-        "Change only the numbers (coefficients, constants, lengths, angles, data values). "
+        "Change only the numbers (coefficients, constants, lengths, angles, data values), "
+        "but change them SUBSTANTIALLY so the new question is clearly different from the "
+        "original — do not reuse the same numbers and do not make only a tiny change. "
         "Choose values that keep the question working the same way: the same type of "
         "answer and the same case (for example the same quadrant, the same type of roots, "
         "the same sign of the result), with answers that come out cleanly at the same "
@@ -1929,7 +1931,7 @@ if not _FREE_MODE:
                 for _gi, _gq in enumerate(_src_qs):
                     _newq.append(generate_similar_question(
                         _gq, _ws.get("topic", ""), _ws.get("difficulty", ""),
-                        _ws.get("subtopics")
+                        _ws.get("subtopics"), avoid=[_gq]
                     ))
                     _gp.progress((_gi + 1) / max(len(_src_qs), 1),
                                  text=f"Generating a new version... ({_gi + 1} of {len(_src_qs)})")
