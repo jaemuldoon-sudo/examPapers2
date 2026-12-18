@@ -1,0 +1,10 @@
+q1 Solve for x log 8 to base 2 = x 
+q2 Solve for x log x to base 5 = 3 
+q3 Solve for x log x to base 25 =1/2
+q4 Solve for x log (10x+7) to base 3 - log(x+1) to base 2 =2
+q5 Solve for x  log (9x+1) to base 10  = 2 + log (x-10) to base 10 
+q6 Solve for x  log (x+1) to base 2 + log (x-1) to base 2 = 3 
+q7 Solve for x 3log3 to base 2 = log x to base 2
+q8 Solve for x log (3x+1) to base 4 = log (x-1) to base 2 
+q9 Solve for x log x to base 2 + log x to base 3 =1
+q10 log (2x+4) to base 27  + log (6x+12) to base 81 = 5/6

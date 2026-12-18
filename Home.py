@@ -1084,6 +1084,21 @@ def resolve_subtopics(topic, subtopics):
     return subtopics
 
 # -----------------------------
+# SHARED FORMATTING RULE
+# Put every sub-question on its own line so i), ii), iii) and (a), (b), (c)
+# don't run together. The double-backslash-n is a literal \n in the output,
+# plus two trailing spaces, which Streamlit markdown renders as a hard break.
+# -----------------------------
+_SUBPART_FORMAT = (
+    "FORMATTING: If a question has sub-parts, put EACH sub-part on its OWN separate line. "
+    "Start each sub-part line with its label — (i), (ii), (iii), (iv) or (a), (b), (c), (d) — "
+    "then the text of that part. Put a line break before every sub-part so none of them run "
+    "together on the same line. Any introductory stem or context sentence goes on its own line "
+    "ABOVE the sub-parts. Do not number the sub-parts as separate whole questions."
+)
+
+
+# -----------------------------
 # ENHANCED WORKSHEET GENERATORS
 # -----------------------------
 def parse_numbered_questions(text):
@@ -1097,6 +1112,8 @@ def parse_numbered_questions(text):
     questions = []
     current = None
     start_re = re.compile(r'^\s*(?:question\s*)?(\d+)\s*[\.\):-]\s*(.*)', re.IGNORECASE)
+    # a sub-part label like (i), ii), (a), b. — keep these on their own line
+    subpart_re = re.compile(r'^\(?\s*(?:[ivx]+|[a-d])\s*[\.\)]', re.IGNORECASE)
     for line in lines:
         stripped = line.strip()
         if not stripped:
@@ -1108,7 +1125,12 @@ def parse_numbered_questions(text):
             current = m.group(2).strip()
         else:
             if current is not None:
-                current += " " + stripped
+                if subpart_re.match(stripped):
+                    # start this sub-part on a new line (two trailing spaces =
+                    # a hard line break in Streamlit markdown)
+                    current += "  \n" + stripped
+                else:
+                    current += " " + stripped
     if current is not None:
         questions.append(current.strip())
     if not questions:
@@ -1139,6 +1161,7 @@ def generate_worksheet(topic, subtopics, difficulty):
         "Never output plain text maths such as x^2, 1/6, sqrt(x), etc. "
         "Every mathematical expression must be inside $ ... $. "
         "Return the questions as a numbered list, one per line, no solutions. "
+        f"{_SUBPART_FORMAT} "
         "\n"
         "IMPORTANT: The examples below are from REAL LC papers. "
         "Study their style, structure, and difficulty level, then create NEW questions inspired by this format."
@@ -1176,7 +1199,8 @@ def generate_balanced_worksheet(topic, subtopics):
         "Never use $$ ... $$ under any circumstances. "
         "Never output plain text maths such as x^2, 1/6, sqrt(x), etc. "
         "Every mathematical expression must be inside $ ... $. "
-        "Return a numbered list, no solutions."
+        "Return a numbered list, no solutions. "
+        f"{_SUBPART_FORMAT}"
         f"{template_context}"
     )
     system_prompt = add_scope_rules(system_prompt, rules)
@@ -1282,6 +1306,7 @@ def generate_exam_style_worksheet(topic, subtopics):
         "Base your style on typical LC question formats, multi‑part structure, "
         "the level of mathematical rigor expected. "
         "You may include multi‑part questions (a), (b), (c). "
+        f"{_SUBPART_FORMAT} "
         "You may include diagrams described in words. "
         "Do NOT quote or reproduce any past exam paper. "
         "Only create new, original questions inspired by the LC style shown in examples. "
@@ -1322,6 +1347,7 @@ def generate_examPaper(topic, subtopics):
         "Follow these rules strictly: "
         "- Match the authentic LC exam style shown in the reference examples "
         "- Use multi‑part structure (a), (b), (c) where appropriate "
+        f"- {_SUBPART_FORMAT} "
         "- Include realistic LC‑style contexts and mathematical reasoning "
         "- Do NOT include marks for any part "
         "- ALL mathematical expressions must use LaTeX with $ ... $ delimiters "
@@ -1348,6 +1374,8 @@ def generate_examPaper(topic, subtopics):
     text = call_claude(system_prompt, user_prompt)
 
     questions = [q.strip() for q in text.split("\n\n") if q.strip()]
+    # turn each single newline into a hard break so sub-parts stay on their own lines
+    questions = [re.sub(r"(?<! )\n", "  \n", q) for q in questions]
     return questions[:3]
 
 
@@ -1358,8 +1386,9 @@ def generate_from_descriptions(topic, descriptions, difficulty):
         "You are a Leaving Certificate Higher Level Maths examiner. "
         "You will be given a numbered list of descriptions. For EACH description, write "
         "exactly ONE new, original exam-style question that tests exactly what it describes, "
-        "in the same order. A question may have parts (a), (b), (c) written on the same line. "
+        "in the same order. "
         f"Difficulty: {difficulty}. "
+        f"{_SUBPART_FORMAT} "
         "Use LaTeX for ALL maths, inline with single dollar signs: $ ... $. "
         "Never use $$ ... $$ or plain-text maths such as x^2 or sqrt(x). "
         "Do NOT include solutions, marks, titles or the description itself. "
@@ -1368,8 +1397,14 @@ def generate_from_descriptions(topic, descriptions, difficulty):
     user_prompt = f"Topic: {topic}\n\nDescriptions:\n{numbered}"
     text = call_claude(system_prompt, user_prompt)
     qs = [q.strip() for q in text.split("---QUESTION BREAK---") if q.strip()]
-    # keep each question as one block so blank-line splitting stays correct
-    return [re.sub(r"\n\s*\n", "\n", q) for q in qs]
+    # collapse blank lines WITHIN a question to single lines, but turn each
+    # single newline into a hard break so sub-parts stay on their own lines
+    out = []
+    for q in qs:
+        q = re.sub(r"\n\s*\n", "\n", q)          # drop blank lines inside the block
+        q = re.sub(r"(?<! )\n", "  \n", q)        # hard line break for every newline
+        out.append(q)
+    return out
 
 
 # -----------------------------
@@ -1392,6 +1427,7 @@ def generate_multipart_questions(topic, subtopics):
         "- Do NOT include marks for any part "
         "- Part (a) should be straightforward, parts (c) and (d) should be challenging "
         "- Parts should be connected — later parts may use results from earlier parts "
+        f"- {_SUBPART_FORMAT} "
         "- ALL mathematical expressions must use LaTeX with $ ... $ delimiters "
         "- Never use $$ ... $$ or plain text maths like x^2, sqrt(x) "
         "- Do NOT include solutions "
@@ -1413,6 +1449,8 @@ def generate_multipart_questions(topic, subtopics):
 
     text = call_claude(system_prompt, user_prompt)
     questions = [q.strip() for q in text.split("---QUESTION BREAK---") if q.strip()]
+    # turn each single newline into a hard break so sub-parts stay on their own lines
+    questions = [re.sub(r"(?<! )\n", "  \n", q) for q in questions]
     return questions[:2]
 
 
