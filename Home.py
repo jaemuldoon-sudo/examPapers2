@@ -1981,7 +1981,7 @@ MathJax = {{
   }}
 }};
 </script>
-<script id="MathJax-script" async
+<script id="MathJax-script"
   src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-chtml.min.js"></script>
 <style>
   body {{ font-family: Georgia, 'Times New Roman', serif; color:#111; max-width:800px; margin:0 auto; padding:24px; }}
