@@ -1882,6 +1882,24 @@ def _printable_page(ws, with_answers, answers=None):
 
         s = "\n".join(_wrap_bare_latex(ln) for ln in s.split("\n"))
 
+        # LIFT EURO OUT OF MATHS: a euro amount can end up inside a $...$ block
+        # (e.g. "... \approx €0.04" after auto-wrapping the whole line). € is
+        # not valid inline LaTeX, so we close the maths before the euro, print
+        # the amount as plain text, and reopen the maths after it — keeping the
+        # surrounding \dfrac etc. rendering normally. Empty $$ pairs are tidied.
+        def _lift_euro_in_block(m):
+            inner = m.group(1)
+            if "€" not in inner:
+                return m.group(0)
+            # turn each  €<amount>  into  $ <amount-as-text> $  boundaries
+            inner = re.sub(r"\s*€\s*([0-9][0-9.,]*)\s*",
+                           lambda e: "$ €" + e.group(1) + " $", inner)
+            rebuilt = "$" + inner + "$"
+            rebuilt = rebuilt.replace("$$", "").replace("$ $", " ")
+            return rebuilt
+
+        s = re.sub(r"\$([^$]*)\$", _lift_euro_in_block, s)
+
         # characters/shapes that mean "this $...$ block won't render" —
         # a euro sign, or a brace/paren mismatch inside the block
         def _block_is_bad(inner):
