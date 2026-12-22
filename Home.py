@@ -1871,8 +1871,13 @@ def _printable_page(ws, with_answers, answers=None):
         """Turn line breaks into HTML <br> so sub-parts (i), (ii)... print on
         their own lines, matching the student view. Leaves balanced LaTeX
         ($...$) untouched for MathJax. Collapses the markdown hard-break (two
-        spaces + newline) and any plain newline into a single <br>."""
-        return re.sub(r" *\n", "<br>", _mathsafe(text))
+        spaces + newline) and any plain newline into a single <br>. Also turns
+        markdown bold (**like this**) into <b>…</b>, because the model sometimes
+        labels parts as **(i)** and this page is raw HTML, so the asterisks
+        would otherwise print literally."""
+        s = _mathsafe(text)
+        s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)   # **bold** -> <b>bold</b>
+        return re.sub(r" *\n", "<br>", s)
 
     blocks = ""
     for i, q in enumerate(questions):
