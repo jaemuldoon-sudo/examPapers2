@@ -1607,11 +1607,16 @@ def generate_final_answer(question, topic, difficulty):
         "You are a Leaving Cert Higher Level Maths tutor producing a MARKING KEY. "
         "Give ONLY the final answer(s) to the question. Do NOT show any working, steps, "
         "method, reasoning or explanation of any kind. Output just the result. "
-        "If the question has parts (a), (b), (c), give the final answer for each part, "
-        "labelled, one per line. Keep it as short as possible. "
-        "Use LaTeX wrapped in $ ... $ for every mathematical expression. "
-        "Use ONLY inline LaTeX with single dollar signs: $ ... $. Never use $$ ... $$. "
-        "Never output plain-text maths such as x^2, 1/6, sqrt(x)."
+        "If the question has parts (i), (ii), (a), (b) etc., give the final answer for "
+        "EVERY part, labelled, one per line, and NEVER leave a part blank — if you are "
+        "unsure of a part, still give your best final answer for it. Keep it short. "
+        "CRITICAL FORMATTING: wrap EVERY mathematical expression in single dollar signs "
+        "$ ... $, including the ENTIRE answer line. Each whole answer must sit inside one "
+        "$ ... $ pair, e.g. $P(\\text{all miss}) = \\left(\\dfrac{1}{3}\\right)^7 = "
+        "\\dfrac{1}{2187}$. Do NOT output any LaTeX command (\\dfrac, \\binom, \\left, "
+        "\\right, \\sqrt, \\text, ^ etc.) outside a $ ... $ pair. "
+        "Never use $$ ... $$. Never output plain-text maths such as x^2, 1/6, sqrt(x). "
+        "Keep money as plain text OUTSIDE maths (write €5, never $€5$)."
     )
     user_prompt = f"Topic: {topic}\nQuestion: {question}"
     return call_claude(system_prompt, user_prompt)
@@ -1846,6 +1851,36 @@ def _printable_page(ws, with_answers, answers=None):
         if not text:
             return ""
         s = str(text)
+
+        # AUTO-WRAP: the model sometimes emits valid LaTeX WITHOUT the $...$
+        # delimiters (e.g. an answer like  P(\text{all miss}) = \dfrac{1}{3}).
+        # With no $, MathJax never renders it and the raw commands show as
+        # text. For each line: peel off a leading "(i)" / "**(i)**" style
+        # label (kept as bold), then if the rest looks like maths and has no $,
+        # wrap the WHOLE remainder in one $...$ block so expressions such as
+        # P(\text{all miss}) = ... stay intact and balanced.
+        _LATEX = (r"\\dfrac|\\frac|\\binom|\\left|\\right|\\sqrt|\\times|"
+                  r"\\cdot|\\text|\\pi|\\theta|\\sum|\\int|\\le|\\ge|\\neq|"
+                  r"\\pm|\\approx|\\[a-zA-Z]+|\^|_\{|_\^")
+        _latex_re = re.compile(_LATEX)
+        _label_re = re.compile(r"^\s*(\*\*)?\(?\s*(?:[ivx]+|[a-d]|\d+)\s*\)?(\*\*)?[\.\):]?\s*",
+                               re.IGNORECASE)
+
+        def _wrap_bare_latex(line):
+            if "$" in line:
+                return line  # already has delimiters — leave to the pass below
+            m = _label_re.match(line)
+            label, rest = (line[:m.end()], line[m.end():]) if m else ("", line)
+            # make a markdown-bold label print as bold HTML on the page
+            label = label.replace("**", "")
+            if label.strip():
+                label = f"<b>{label.strip()}</b> "
+            if _latex_re.search(rest) and rest.strip():
+                return label + "$" + rest.strip() + "$"
+            # no maths in the body (e.g. an empty part) — keep label, show body
+            return (label + rest).rstrip()
+
+        s = "\n".join(_wrap_bare_latex(ln) for ln in s.split("\n"))
 
         # characters/shapes that mean "this $...$ block won't render" —
         # a euro sign, or a brace/paren mismatch inside the block
