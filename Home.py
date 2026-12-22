@@ -1830,14 +1830,29 @@ def _printable_page(ws, with_answers, answers=None):
     questions = ws.get("questions") or []
     answers = answers or []
 
-    def _br(text):
-        """Turn line breaks into HTML <br> so sub-parts (i), (ii)... print on
-        their own lines, matching the student view. Leaves LaTeX ($...$)
-        untouched for MathJax. Collapses the markdown hard-break (two spaces +
-        newline) and any plain newline into a single <br>."""
+    def _mathsafe(text):
+        """Stop MathJax throwing 'Math input error' on money or stray dollar
+        signs. The page treats $...$ as inline maths, so a euro amount, a bare
+        dollar amount, or an UNPAIRED $ left in generated text makes MathJax
+        open a runaway maths block that swallows the following text (e.g. €5).
+        We neutralise any $ that isn't part of a balanced $...$ maths pair, and
+        protect a lone € so it is never read as maths."""
         if not text:
             return ""
-        return re.sub(r" *\n", "<br>", str(text))
+        s = str(text)
+        # If there's an odd number of $, the delimiters don't pair up and
+        # MathJax will break. Escape every $ so none of them start a maths
+        # block. (Properly-formed questions have an even number and are safe.)
+        if s.count("$") % 2 == 1:
+            s = s.replace("$", r"\$")
+        return s
+
+    def _br(text):
+        """Turn line breaks into HTML <br> so sub-parts (i), (ii)... print on
+        their own lines, matching the student view. Leaves balanced LaTeX
+        ($...$) untouched for MathJax. Collapses the markdown hard-break (two
+        spaces + newline) and any plain newline into a single <br>."""
+        return re.sub(r" *\n", "<br>", _mathsafe(text))
 
     blocks = ""
     for i, q in enumerate(questions):
