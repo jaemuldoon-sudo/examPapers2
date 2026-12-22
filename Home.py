@@ -1830,12 +1830,21 @@ def _printable_page(ws, with_answers, answers=None):
     questions = ws.get("questions") or []
     answers = answers or []
 
+    def _br(text):
+        """Turn line breaks into HTML <br> so sub-parts (i), (ii)... print on
+        their own lines, matching the student view. Leaves LaTeX ($...$)
+        untouched for MathJax. Collapses the markdown hard-break (two spaces +
+        newline) and any plain newline into a single <br>."""
+        if not text:
+            return ""
+        return re.sub(r" *\n", "<br>", str(text))
+
     blocks = ""
     for i, q in enumerate(questions):
-        blocks += f'<div class="q"><div class="qn">Question {i+1}</div><div class="qt">{q}</div>'
+        blocks += f'<div class="q"><div class="qn">Question {i+1}</div><div class="qt">{_br(q)}</div>'
         if with_answers:
             ans = answers[i] if i < len(answers) else ""
-            blocks += f'<div class="an"><div class="al">Answer</div><div class="at">{ans}</div></div>'
+            blocks += f'<div class="an"><div class="al">Answer</div><div class="at">{_br(ans)}</div></div>'
         blocks += "</div>"
 
     kind = "Answer Key" if with_answers else "Questions"
