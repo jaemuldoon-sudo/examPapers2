@@ -1969,9 +1969,20 @@ def _printable_page(ws, with_answers, answers=None):
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>
-MathJax = {{ tex: {{ inlineMath: [['$','$']] }}, svg: {{ fontCache: 'global' }} }};
+MathJax = {{
+  tex: {{ inlineMath: [['$', '$'], ['\\\\(', '\\\\)']] }},
+  options: {{ skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre'] }},
+  startup: {{
+    ready: function () {{
+      MathJax.startup.defaultReady();
+      // typeset once the page (injected into the component iframe) is ready
+      MathJax.startup.promise.then(function () {{ MathJax.typesetPromise(); }});
+    }}
+  }}
+}};
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js"></script>
+<script id="MathJax-script" async
+  src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-chtml.min.js"></script>
 <style>
   body {{ font-family: Georgia, 'Times New Roman', serif; color:#111; max-width:800px; margin:0 auto; padding:24px; }}
   .head {{ border-bottom:3px solid #12324f; padding-bottom:12px; margin-bottom:20px; }}
