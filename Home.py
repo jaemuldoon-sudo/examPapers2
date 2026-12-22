@@ -1595,9 +1595,16 @@ else:
 # -----------------------------
 _FREE_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
+# Bump this whenever the answer prompts or maths formatting change. It is part
+# of every cached answer's key, so increasing it throws away ALL old cached
+# answers and forces them to regenerate under the new code. (Old answer keys
+# are cached with ttl=None, so without this a fix to the prompt or rendering
+# would not show on worksheets whose answers were already generated.)
+_CACHE_VERSION = 2
+
 
 @st.cache_data(ttl=None, show_spinner=False)
-def _free_answer(question, topic, difficulty):
+def _free_answer(question, topic, difficulty, _v=_CACHE_VERSION):
     return generate_answer(question, topic, difficulty)
 
 
@@ -1623,7 +1630,7 @@ def generate_final_answer(question, topic, difficulty):
 
 
 @st.cache_data(ttl=None, show_spinner=False)
-def _final_answer(question, topic, difficulty):
+def _final_answer(question, topic, difficulty, _v=_CACHE_VERSION):
     return generate_final_answer(question, topic, difficulty)
 
 
@@ -1851,6 +1858,12 @@ def _printable_page(ws, with_answers, answers=None):
         if not text:
             return ""
         s = str(text)
+
+        # Normalise display-size variants to the plain forms MathJax always
+        # has: \dbinom/\tbinom -> \binom, \dfrac/\tfrac -> \frac. (These render
+        # the same inline and avoid any dependency on extra MathJax packages.)
+        s = re.sub(r"\\[dt]binom\b", r"\\binom", s)
+        s = re.sub(r"\\[dt]frac\b", r"\\frac", s)
 
         # AUTO-WRAP: the model sometimes emits valid LaTeX WITHOUT the $...$
         # delimiters (e.g. an answer like  P(\text{all miss}) = \dfrac{1}{3}).
