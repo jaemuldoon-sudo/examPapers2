@@ -1831,21 +1831,56 @@ def _printable_page(ws, with_answers, answers=None):
     answers = answers or []
 
     def _mathsafe(text):
-        """Stop MathJax throwing 'Math input error' on money or stray dollar
-        signs. The page treats $...$ as inline maths, so a euro amount, a bare
-        dollar amount, or an UNPAIRED $ left in generated text makes MathJax
-        open a runaway maths block that swallows the following text (e.g. €5).
-        We neutralise any $ that isn't part of a balanced $...$ maths pair, and
-        protect a lone € so it is never read as maths."""
+        """Stop MathJax throwing 'Math input error' on the printable page.
+        The page treats $...$ as inline maths. Generated questions sometimes
+        contain maths blocks MathJax can't parse, e.g. mangled set notation
+        like ${1,2,...,21,22)$ (unbalanced { }, or a ) where a } was meant),
+        a euro amount inside maths ($€5$), or a stray unpaired $. Any of these
+        shows a red error and can swallow the text after it.
+
+        Strategy: look at each $...$ block. If its contents are safe LaTeX,
+        keep it as maths. If not — unbalanced braces, or characters that don't
+        belong in inline maths (€, set braces, etc.) — render that block as
+        plain text by escaping its dollar signs, so the words still print
+        correctly and nothing breaks. Any leftover unpaired $ is also escaped."""
         if not text:
             return ""
         s = str(text)
-        # If there's an odd number of $, the delimiters don't pair up and
-        # MathJax will break. Escape every $ so none of them start a maths
-        # block. (Properly-formed questions have an even number and are safe.)
-        if s.count("$") % 2 == 1:
-            s = s.replace("$", r"\$")
-        return s
+
+        # characters/shapes that mean "this $...$ block won't render" —
+        # a euro sign, or a brace/paren mismatch inside the block
+        def _block_is_bad(inner):
+            if "€" in inner or "$" in inner:
+                return True
+            # brace balance: every { needs a matching }
+            if inner.count("{") != inner.count("}"):
+                return True
+            # a lone ) or ( paired with the wrong brace is a common LLM slip;
+            # treat any {...) or (...} shape as bad
+            if re.search(r"\{[^{}]*\)", inner) or re.search(r"\([^()]*\}", inner):
+                return True
+            return False
+
+        out, i, n = [], 0, len(s)
+        while i < n:
+            if s[i] == "$":
+                j = s.find("$", i + 1)   # find the closing $
+                if j == -1:
+                    # unpaired $ — escape it and move on
+                    out.append(r"\$")
+                    i += 1
+                    continue
+                inner = s[i + 1:j]
+                if _block_is_bad(inner):
+                    # render as plain text: escape both delimiters, keep contents
+                    out.append(r"\$" + inner + r"\$")
+                else:
+                    out.append("$" + inner + "$")   # keep as real maths
+                i = j + 1
+            else:
+                out.append(s[i])
+                i += 1
+        return "".join(out)
 
     def _br(text):
         """Turn line breaks into HTML <br> so sub-parts (i), (ii)... print on
