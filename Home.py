@@ -1843,109 +1843,29 @@ def _printable_page(ws, with_answers, answers=None):
     answers = answers or []
 
     def _mathsafe(text):
-        """Stop MathJax throwing 'Math input error' on the printable page.
-        The page treats $...$ as inline maths. Generated questions sometimes
-        contain maths blocks MathJax can't parse, e.g. mangled set notation
-        like ${1,2,...,21,22)$ (unbalanced { }, or a ) where a } was meant),
-        a euro amount inside maths ($€5$), or a stray unpaired $. Any of these
-        shows a red error and can swallow the text after it.
+        """Minimal, surgical fix: ONLY pull a euro amount out of a $...$ maths
+        block, because € is not valid inline LaTeX and makes MathJax error.
+        Everything else is left EXACTLY as the generator produced it, so valid
+        maths renders just as it did before — we do not wrap, re-label, or
+        rewrite any other content.
 
-        Strategy: look at each $...$ block. If its contents are safe LaTeX,
-        keep it as maths. If not — unbalanced braces, or characters that don't
-        belong in inline maths (€, set braces, etc.) — drop the surrounding
-        dollar signs and keep the contents as plain text, so e.g. $€2$ prints
-        as €2. Any leftover unpaired $ is removed too."""
+        For each $...$ block that contains a €, we close the maths before the
+        euro amount, print the amount as plain text, and reopen the maths after
+        it. Blocks with no € are returned untouched."""
         if not text:
             return ""
         s = str(text)
 
-        # Normalise display-size variants to the plain forms MathJax always
-        # has: \dbinom/\tbinom -> \binom, \dfrac/\tfrac -> \frac. (These render
-        # the same inline and avoid any dependency on extra MathJax packages.)
-        s = re.sub(r"\\[dt]binom\b", r"\\binom", s)
-        s = re.sub(r"\\[dt]frac\b", r"\\frac", s)
-
-        # AUTO-WRAP: the model sometimes emits valid LaTeX WITHOUT the $...$
-        # delimiters (e.g. an answer like  P(\text{all miss}) = \dfrac{1}{3}).
-        # With no $, MathJax never renders it and the raw commands show as
-        # text. For each line: peel off a leading "(i)" / "**(i)**" style
-        # label (kept as bold), then if the rest looks like maths and has no $,
-        # wrap the WHOLE remainder in one $...$ block so expressions such as
-        # P(\text{all miss}) = ... stay intact and balanced.
-        _LATEX = (r"\\dfrac|\\frac|\\binom|\\left|\\right|\\sqrt|\\times|"
-                  r"\\cdot|\\text|\\pi|\\theta|\\sum|\\int|\\le|\\ge|\\neq|"
-                  r"\\pm|\\approx|\\[a-zA-Z]+|\^|_\{|_\^")
-        _latex_re = re.compile(_LATEX)
-        _label_re = re.compile(r"^\s*(\*\*)?\(?\s*(?:[ivx]+|[a-d]|\d+)\s*\)?(\*\*)?[\.\):]?\s*",
-                               re.IGNORECASE)
-
-        def _wrap_bare_latex(line):
-            if "$" in line:
-                return line  # already has delimiters — leave to the pass below
-            m = _label_re.match(line)
-            label, rest = (line[:m.end()], line[m.end():]) if m else ("", line)
-            # make a markdown-bold label print as bold HTML on the page
-            label = label.replace("**", "")
-            if label.strip():
-                label = f"<b>{label.strip()}</b> "
-            if _latex_re.search(rest) and rest.strip():
-                return label + "$" + rest.strip() + "$"
-            # no maths in the body (e.g. an empty part) — keep label, show body
-            return (label + rest).rstrip()
-
-        s = "\n".join(_wrap_bare_latex(ln) for ln in s.split("\n"))
-
-        # LIFT EURO OUT OF MATHS: a euro amount can end up inside a $...$ block
-        # (e.g. "... \approx €0.04" after auto-wrapping the whole line). € is
-        # not valid inline LaTeX, so we close the maths before the euro, print
-        # the amount as plain text, and reopen the maths after it — keeping the
-        # surrounding \dfrac etc. rendering normally. Empty $$ pairs are tidied.
         def _lift_euro_in_block(m):
             inner = m.group(1)
             if "€" not in inner:
-                return m.group(0)
-            # turn each  €<amount>  into  $ <amount-as-text> $  boundaries
+                return m.group(0)  # leave normal maths completely alone
             inner = re.sub(r"\s*€\s*([0-9][0-9.,]*)\s*",
                            lambda e: "$ €" + e.group(1) + " $", inner)
             rebuilt = "$" + inner + "$"
-            rebuilt = rebuilt.replace("$$", "").replace("$ $", " ")
-            return rebuilt
+            return rebuilt.replace("$$", "").replace("$ $", " ")
 
-        s = re.sub(r"\$([^$]*)\$", _lift_euro_in_block, s)
-
-        # characters/shapes that mean "this $...$ block won't render" —
-        # a euro sign, or a brace/paren mismatch inside the block
-        def _block_is_bad(inner):
-            if "€" in inner or "$" in inner:
-                return True
-            # brace balance: every { needs a matching }
-            if inner.count("{") != inner.count("}"):
-                return True
-            # a lone ) or ( paired with the wrong brace is a common LLM slip;
-            # treat any {...) or (...} shape as bad
-            if re.search(r"\{[^{}]*\)", inner) or re.search(r"\([^()]*\}", inner):
-                return True
-            return False
-
-        out, i, n = [], 0, len(s)
-        while i < n:
-            if s[i] == "$":
-                j = s.find("$", i + 1)   # find the closing $
-                if j == -1:
-                    # unpaired $ — drop it so no stray $ shows, move on
-                    i += 1
-                    continue
-                inner = s[i + 1:j]
-                if _block_is_bad(inner):
-                    # plain text: drop the $ delimiters, keep contents (so $€2$ -> €2)
-                    out.append(inner)
-                else:
-                    out.append("$" + inner + "$")   # keep as real maths
-                i = j + 1
-            else:
-                out.append(s[i])
-                i += 1
-        return "".join(out)
+        return re.sub(r"\$([^$]*)\$", _lift_euro_in_block, s)
 
     def _br(text):
         """Turn line breaks into HTML <br> so sub-parts (i), (ii)... print on
@@ -1969,20 +1889,9 @@ def _printable_page(ws, with_answers, answers=None):
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>
-MathJax = {{
-  tex: {{ inlineMath: [['$', '$'], ['\\\\(', '\\\\)']] }},
-  options: {{ skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre'] }},
-  startup: {{
-    ready: function () {{
-      MathJax.startup.defaultReady();
-      // typeset once the page (injected into the component iframe) is ready
-      MathJax.startup.promise.then(function () {{ MathJax.typesetPromise(); }});
-    }}
-  }}
-}};
+MathJax = {{ tex: {{ inlineMath: [['$','$']] }}, svg: {{ fontCache: 'global' }} }};
 </script>
-<script id="MathJax-script"
-  src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-chtml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js"></script>
 <style>
   body {{ font-family: Georgia, 'Times New Roman', serif; color:#111; max-width:800px; margin:0 auto; padding:24px; }}
   .head {{ border-bottom:3px solid #12324f; padding-bottom:12px; margin-bottom:20px; }}
