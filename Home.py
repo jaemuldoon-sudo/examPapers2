@@ -1840,9 +1840,9 @@ def _printable_page(ws, with_answers, answers=None):
 
         Strategy: look at each $...$ block. If its contents are safe LaTeX,
         keep it as maths. If not — unbalanced braces, or characters that don't
-        belong in inline maths (€, set braces, etc.) — render that block as
-        plain text by escaping its dollar signs, so the words still print
-        correctly and nothing breaks. Any leftover unpaired $ is also escaped."""
+        belong in inline maths (€, set braces, etc.) — drop the surrounding
+        dollar signs and keep the contents as plain text, so e.g. $€2$ prints
+        as €2. Any leftover unpaired $ is removed too."""
         if not text:
             return ""
         s = str(text)
@@ -1866,14 +1866,13 @@ def _printable_page(ws, with_answers, answers=None):
             if s[i] == "$":
                 j = s.find("$", i + 1)   # find the closing $
                 if j == -1:
-                    # unpaired $ — escape it and move on
-                    out.append(r"\$")
+                    # unpaired $ — drop it so no stray $ shows, move on
                     i += 1
                     continue
                 inner = s[i + 1:j]
                 if _block_is_bad(inner):
-                    # render as plain text: escape both delimiters, keep contents
-                    out.append(r"\$" + inner + r"\$")
+                    # plain text: drop the $ delimiters, keep contents (so $€2$ -> €2)
+                    out.append(inner)
                 else:
                     out.append("$" + inner + "$")   # keep as real maths
                 i = j + 1
