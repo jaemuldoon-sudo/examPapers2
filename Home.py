@@ -719,6 +719,20 @@ EXAM_INDEX = load_all_exam_indexes()
 # -----------------------------
 TOPICS = ["Probability", "Trigonometry", "Algebra", "Geometry of the Circle", "Geometry of the Line", "Statistics", "Enlargements", "Integration", "Differentation", "Complex Numbers"]
 
+# Symbol shown on each topic tile in the picker (plain text / unicode)
+TOPIC_SYMBOLS = {
+    "Probability": "P",
+    "Trigonometry": "△",
+    "Algebra": "x²",
+    "Geometry of the Circle": "◯",
+    "Geometry of the Line": "╱",
+    "Statistics": "σ",
+    "Enlargements": "⤢",
+    "Integration": "∫",
+    "Differentation": "dy",
+    "Complex Numbers": "𝑖",
+}
+
 SUBTOPICS = {
     "Probability": [
         "Combined events",
@@ -1626,6 +1640,38 @@ st.markdown("""
     box-shadow:0 8px 24px rgba(18,50,79,.07);
   }
   .aim-ansbody p:last-child{margin-bottom:0;}
+
+  /* ---- TOPIC TILES + SUBTOPIC PILLS ---- */
+  /* tiles: style the native buttons inside the .aim-tiles wrapper */
+  .aim-tiles div[data-testid="stButton"] button{
+    height:104px !important; width:100% !important;
+    border-radius:16px !important; border:1.5px solid #eef2f7 !important;
+    background:#ffffff !important; color:#12324f !important;
+    font-weight:700 !important; font-size:13.5px !important; line-height:1.3 !important;
+    white-space:normal !important; box-shadow:0 6px 18px rgba(18,50,79,.07) !important;
+    padding:10px 8px !important;
+  }
+  .aim-tiles div[data-testid="stButton"] button:hover{
+    border-color:#0074d4 !important; transform:translateY(-2px);
+    box-shadow:0 12px 26px rgba(18,50,79,.12) !important;
+  }
+  /* selected tile: primary button type gets the blue ring + fill */
+  .aim-tiles div[data-testid="stButton"] button[kind="primary"]{
+    border-color:#0074d4 !important;
+    box-shadow:0 0 0 3px rgba(0,116,212,.18),0 12px 26px rgba(18,50,79,.12) !important;
+    background:linear-gradient(135deg,#eaf1fb,#ffffff) !important;
+  }
+  /* pills: style native buttons inside .aim-pills */
+  .aim-pills div[data-testid="stButton"] button{
+    border-radius:999px !important; border:1.5px solid #dbe6f2 !important;
+    background:#f5f9fd !important; color:#12324f !important;
+    font-weight:600 !important; font-size:14px !important; padding:9px 15px !important;
+    width:100% !important;
+  }
+  .aim-pills div[data-testid="stButton"] button:hover{border-color:#0074d4 !important;}
+  .aim-pills div[data-testid="stButton"] button[kind="primary"]{
+    background:#0074d4 !important; border-color:#0074d4 !important; color:#fff !important;
+  }
 </style>
 """, unsafe_allow_html=True)
 
@@ -2209,18 +2255,64 @@ main_tab1, main_tab2 = st.tabs(["🎯 Generate New Questions", "📬 Shared Work
 
 with main_tab1:
     # -----------------------------
-    # TOPIC + SUBTOPICS
+    # TOPIC + SUBTOPICS  (tile picker + subtopic pills)
     # -----------------------------
-    st.markdown("### Choose Your Topic")
-    topic = st.selectbox("", TOPICS, key="gen_topic")
+    st.session_state.setdefault("gen_topic", TOPICS[0])
+    st.session_state.setdefault("gen_subtopics", [])
 
-    st.markdown("### Choose Subtopics")
-    subtopics = st.multiselect(
-        "",
-        get_subtopics(topic),
-        placeholder="Pick Subtopics",
-        key="gen_subtopics"
+    st.markdown("#### 1 · Choose a topic")
+
+    # --- topic tiles: a grid of styled buttons (4 per row, reflows on mobile) ---
+    st.markdown('<div class="aim-tiles">', unsafe_allow_html=True)
+    _per_row = 4
+    for _r in range(0, len(TOPICS), _per_row):
+        _cols = st.columns(_per_row)
+        for _c, _t in zip(_cols, TOPICS[_r:_r + _per_row]):
+            with _c:
+                _sym = TOPIC_SYMBOLS.get(_t, "•")
+                _is_sel = (st.session_state.gen_topic == _t)
+                # Label: bold symbol, a line break, then the topic name. Bold and
+                # line breaks render reliably in Streamlit button labels; if a
+                # build collapses the break it still reads "symbol  name".
+                _lbl = f"**{_sym}**\n\n{_t}"
+                if st.button(_lbl, key=f"tile_{_t}",
+                             use_container_width=True,
+                             type="primary" if _is_sel else "secondary"):
+                    if st.session_state.gen_topic != _t:
+                        st.session_state.gen_topic = _t
+                        st.session_state.gen_subtopics = []  # reset on topic change
+                        st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
+
+    topic = st.session_state.gen_topic
+
+    # --- subtopic pills for the chosen topic ---
+    st.markdown(
+        f'<div class="aim-anshead" style="background:#eaf1fb;border-color:#d4e4fa;'
+        f'border-radius:14px;margin-top:22px;">'
+        f'<div class="t" style="color:#0074d4;">2 · {html.escape(topic)} — pick subtopics</div></div>',
+        unsafe_allow_html=True,
     )
+    _subs = get_subtopics(topic)  # includes "🎲 Lucky Dip" at the top
+    st.markdown('<div class="aim-pills">', unsafe_allow_html=True)
+    _pcols = st.columns(3)
+    for _idx, _s in enumerate(_subs):
+        with _pcols[_idx % 3]:
+            _sel = _s in st.session_state.gen_subtopics
+            if st.button(_s, key=f"pill_{topic}_{_s}", use_container_width=True,
+                         type="primary" if _sel else "secondary"):
+                _cur = list(st.session_state.gen_subtopics)
+                if _s in _cur:
+                    _cur.remove(_s)
+                else:
+                    _cur.append(_s)
+                st.session_state.gen_subtopics = _cur
+                st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
+
+    subtopics = list(st.session_state.gen_subtopics)
+    if subtopics:
+        st.caption("Selected: " + ", ".join(subtopics))
 
     st.markdown("---")
 
