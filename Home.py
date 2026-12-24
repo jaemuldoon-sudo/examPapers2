@@ -1554,6 +1554,49 @@ st.markdown("""
 
 
 # -----------------------------
+# QUESTION-CARD STYLING (student view)
+# A coloured gradient header bar + a clean question body. Streamlit renders
+# the question text and buttons as separate components, so the header is an
+# HTML block and the body/buttons are styled globally to sit right under it.
+# -----------------------------
+st.markdown("""
+<style>
+  /* the gradient header bar that sits above each question */
+  .aim-qhead{
+    background:linear-gradient(120deg,#12324f 0%,#0074d4 100%);
+    border-radius:16px 16px 0 0; padding:15px 20px;
+    display:flex; align-items:center; justify-content:space-between;
+    margin-top:26px;
+  }
+  .aim-qhead .num{display:flex; align-items:center; gap:12px; color:#fff;}
+  .aim-qhead .badge{
+    width:38px; height:38px; border-radius:11px; background:rgba(255,255,255,.18);
+    border:1.5px solid rgba(255,255,255,.35);
+    display:flex; align-items:center; justify-content:center; font-weight:800; font-size:17px;
+  }
+  .aim-qhead .label{font-weight:700; font-size:16px; letter-spacing:.3px;}
+  .aim-qhead .tag{
+    background:#ffd23f; color:#12324f; font-weight:800; font-size:11px;
+    letter-spacing:1px; padding:5px 11px; border-radius:999px;
+  }
+  /* the question body wrapper (we emit this div ourselves around the text) */
+  .aim-qbody{
+    background:#ffffff; border:1px solid #eef2f7; border-top:none;
+    border-radius:0 0 16px 16px; padding:16px 22px 18px 22px;
+    font-size:17px; line-height:1.7; margin:0 0 12px 0;
+    box-shadow:0 8px 24px rgba(18,50,79,.08);
+  }
+  .aim-qbody p:last-child{margin-bottom:0;}
+  /* make the Show Answer / More Like This buttons match the brand */
+  .aim-actions div[data-testid="stButton"] button{
+    font-weight:800 !important; border-radius:12px !important;
+    padding:12px 16px !important; border:none !important;
+  }
+</style>
+""", unsafe_allow_html=True)
+
+
+# -----------------------------
 # BRAND HEADER
 # -----------------------------
 if not _FREE_MODE:  # the free taster page has its own shorter header
@@ -2190,46 +2233,34 @@ with main_tab1:
         if subtopics:
             st.caption("Subtopics: " + ", ".join(subtopics))
 
+        _tag = (difficulty if difficulty and difficulty != "Exam Style" else "EXAM STYLE")
+        _tag = html.escape(str(_tag).upper())
         for i, q in enumerate(questions):
-            if difficulty == "Exam Style":
-                st.markdown(
-                    f"""
-                    <div style="
-                        background:#f0f4ff;
-                        padding:18px;
-                        border-radius:10px;
-                        margin-bottom:15px;
-                        border:1px solid #c0ccee;
-                    ">
-                        <h4 style="margin-top:0;">📝 Question {i+1}</h4>
-                    </div>
-                    """,
-                    unsafe_allow_html=True
-                )
-            else:
-                st.markdown(
-                    f"""
-                    <div style="
-                        background:#f7f9fc;
-                        padding:18px;
-                        border-radius:10px;
-                        margin-bottom:15px;
-                        border:1px solid #e3e6eb;
-                    ">
-                        <h4 style="margin-top:0;">Question {i+1}</h4>
-                    </div>
-                    """,
-                    unsafe_allow_html=True
-                )
+            st.markdown(
+                f"""
+                <div class="aim-qhead">
+                  <div class="num">
+                    <div class="badge">{i+1}</div>
+                    <div class="label">Question</div>
+                  </div>
+                  <span class="tag">{_tag}</span>
+                </div>
+                <div class="aim-qbody">
+                """,
+                unsafe_allow_html=True,
+            )
 
-            st.markdown(q)
+            st.markdown(q)   # rendered separately so LaTeX ($...$) still works
+            st.markdown('</div>', unsafe_allow_html=True)  # close aim-qbody
 
+            st.markdown('<div class="aim-actions">', unsafe_allow_html=True)
             b1, b2 = st.columns(2)
 
             with b1:
-                show_ans = st.button(f"Show Answer", key=f"ans_{i}", use_container_width=True)
+                show_ans = st.button(f"Show Answer", key=f"ans_{i}", use_container_width=True, type="primary")
             with b2:
                 show_sim = st.button(f"More Like This", key=f"more_{i}", use_container_width=True)
+            st.markdown('</div>', unsafe_allow_html=True)
 
             if show_ans:
                 with st.spinner("Working it out..."):
