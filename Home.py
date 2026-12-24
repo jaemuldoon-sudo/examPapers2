@@ -1641,35 +1641,38 @@ st.markdown("""
   }
   .aim-ansbody p:last-child{margin-bottom:0;}
 
-  /* ---- TOPIC TILES + SUBTOPIC PILLS ---- */
-  /* tiles: style the native buttons inside the .aim-tiles wrapper */
-  .aim-tiles div[data-testid="stButton"] button{
-    height:104px !important; width:100% !important;
+  /* ---- TOPIC TILES + SUBTOPIC PILLS ----
+     Scoped by Streamlit's per-key wrapper class (.st-key-<key>), which is
+     reliable, instead of an ancestor <div> that Streamlit auto-closes. Topic
+     buttons are keyed tile_*, subtopic buttons pill_*. */
+  div[class*="st-key-tile_"] button{
+    height:108px !important; width:100% !important;
     border-radius:16px !important; border:1.5px solid #eef2f7 !important;
     background:#ffffff !important; color:#12324f !important;
-    font-weight:700 !important; font-size:13.5px !important; line-height:1.3 !important;
+    font-weight:700 !important; font-size:13.5px !important; line-height:1.35 !important;
     white-space:normal !important; box-shadow:0 6px 18px rgba(18,50,79,.07) !important;
     padding:10px 8px !important;
   }
-  .aim-tiles div[data-testid="stButton"] button:hover{
+  div[class*="st-key-tile_"] button:hover{
     border-color:#0074d4 !important; transform:translateY(-2px);
     box-shadow:0 12px 26px rgba(18,50,79,.12) !important;
   }
-  /* selected tile: primary button type gets the blue ring + fill */
-  .aim-tiles div[data-testid="stButton"] button[kind="primary"]{
+  div[class*="st-key-tile_"] button[kind="primary"]{
     border-color:#0074d4 !important;
     box-shadow:0 0 0 3px rgba(0,116,212,.18),0 12px 26px rgba(18,50,79,.12) !important;
-    background:linear-gradient(135deg,#eaf1fb,#ffffff) !important;
+    background:linear-gradient(135deg,#eaf1fb,#ffffff) !important; color:#12324f !important;
   }
-  /* pills: style native buttons inside .aim-pills */
-  .aim-pills div[data-testid="stButton"] button{
+  /* make the bold symbol on a tile larger than the name below it */
+  div[class*="st-key-tile_"] button p strong{ font-size:24px; }
+
+  div[class*="st-key-pill_"] button{
     border-radius:999px !important; border:1.5px solid #dbe6f2 !important;
     background:#f5f9fd !important; color:#12324f !important;
     font-weight:600 !important; font-size:14px !important; padding:9px 15px !important;
-    width:100% !important;
+    width:100% !important; min-height:0 !important;
   }
-  .aim-pills div[data-testid="stButton"] button:hover{border-color:#0074d4 !important;}
-  .aim-pills div[data-testid="stButton"] button[kind="primary"]{
+  div[class*="st-key-pill_"] button:hover{border-color:#0074d4 !important;}
+  div[class*="st-key-pill_"] button[kind="primary"]{
     background:#0074d4 !important; border-color:#0074d4 !important; color:#fff !important;
   }
 </style>
@@ -2263,7 +2266,8 @@ with main_tab1:
     st.markdown("#### 1 · Choose a topic")
 
     # --- topic tiles: a grid of styled buttons (4 per row, reflows on mobile) ---
-    st.markdown('<div class="aim-tiles">', unsafe_allow_html=True)
+    # Styling is scoped by each button's st-key-tile_* wrapper (see CSS), so no
+    # wrapper div is needed here.
     _per_row = 4
     for _r in range(0, len(TOPICS), _per_row):
         _cols = st.columns(_per_row)
@@ -2282,7 +2286,6 @@ with main_tab1:
                         st.session_state.gen_topic = _t
                         st.session_state.gen_subtopics = []  # reset on topic change
                         st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
 
     topic = st.session_state.gen_topic
 
@@ -2294,7 +2297,6 @@ with main_tab1:
         unsafe_allow_html=True,
     )
     _subs = get_subtopics(topic)  # includes "🎲 Lucky Dip" at the top
-    st.markdown('<div class="aim-pills">', unsafe_allow_html=True)
     _pcols = st.columns(3)
     for _idx, _s in enumerate(_subs):
         with _pcols[_idx % 3]:
@@ -2308,7 +2310,6 @@ with main_tab1:
                     _cur.append(_s)
                 st.session_state.gen_subtopics = _cur
                 st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
 
     subtopics = list(st.session_state.gen_subtopics)
     if subtopics:
