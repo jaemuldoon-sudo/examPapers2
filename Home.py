@@ -542,53 +542,71 @@ if st.session_state.email is not None:
 # ---------------------------------------------------------------------------
 if st.session_state.email is None and not _FREE_MODE:
 
-    # --- mobile-friendly styling for the login screen ---
+    # --- branded, mobile-friendly styling for the login screen ---
     st.markdown("""
         <style>
-        /* bigger heading */
+        /* constrain width on desktop, full on mobile */
+        .block-container { max-width: 460px; padding-top: 1.2rem; }
+
+        /* branded gradient header card with the logo */
+        .login-hero {
+            background: linear-gradient(135deg,#12324f 0%,#0074d4 100%);
+            border-radius: 20px; padding: 30px 24px 26px 24px; text-align: center;
+            box-shadow: 0 12px 30px rgba(18,50,79,.18); margin: 4px 0 22px 0;
+        }
+        .login-hero .logo { font-size: 34px; font-weight: 800; color:#fff; letter-spacing:1px; }
+        .login-hero .tag {
+            display:inline-block; margin-top:8px; background:#ffd23f; color:#12324f;
+            font-weight:800; font-size:11px; letter-spacing:1px; padding:5px 12px; border-radius:999px;
+        }
         .login-title {
-            font-size: 2rem;
-            font-weight: 700;
-            text-align: center;
-            margin: 1.2rem 0 0.4rem 0;
+            font-size: 1.5rem; font-weight: 800; text-align: center;
+            color:#12324f; margin: 0 0 .3rem 0;
         }
         .login-sub {
-            font-size: 1.1rem;
-            text-align: center;
-            color: #555;
-            margin-bottom: 1.5rem;
+            font-size: 1.02rem; text-align: center; color: #5b6b7c; margin-bottom: 1.3rem;
         }
-        /* enlarge text inputs */
+        /* enlarge + round text inputs */
         div[data-testid="stTextInput"] input {
-            font-size: 1.25rem !important;
-            padding: 0.9rem 1rem !important;
-            height: auto !important;
+            font-size: 1.2rem !important; padding: 0.95rem 1rem !important;
+            height: auto !important; border-radius: 12px !important;
+            border: 1.5px solid #dbe6f2 !important;
         }
-        /* enlarge input labels */
-        div[data-testid="stTextInput"] label p {
-            font-size: 1.1rem !important;
+        div[data-testid="stTextInput"] input:focus {
+            border-color:#0074d4 !important; box-shadow:0 0 0 3px rgba(0,116,212,.15) !important;
         }
-        /* enlarge buttons and make them full width & tappable */
+        div[data-testid="stTextInput"] label p { font-size: 1.02rem !important; color:#12324f !important; }
+
+        /* primary button = brand yellow; secondary = soft grey */
         div[data-testid="stButton"] button {
-            font-size: 1.2rem !important;
-            padding: 0.9rem 1rem !important;
-            width: 100% !important;
-            border-radius: 10px !important;
+            font-size: 1.12rem !important; font-weight: 800 !important;
+            padding: 0.9rem 1rem !important; width: 100% !important;
+            border-radius: 12px !important; border: none !important;
         }
-        /* constrain width on desktop, full on mobile */
-        .block-container {
-            max-width: 480px;
-            padding-top: 1rem;
+        div[data-testid="stButton"] button[kind="primary"] {
+            background:#ffd23f !important; color:#12324f !important;
+        }
+        div[data-testid="stButton"] button[kind="secondary"] {
+            background:#eef3f8 !important; color:#12324f !important;
         }
         </style>
     """, unsafe_allow_html=True)
 
-    st.markdown('<div class="login-title">Log in to aimaths.ie</div>', unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="login-hero">
+          <div class="logo">aiMATHS</div>
+          <div class="tag">LEAVING &amp; JUNIOR CERT MATHS</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     if not st.session_state.code_sent:
-        st.markdown('<div class="login-sub">Enter your email to get a login code</div>', unsafe_allow_html=True)
+        st.markdown('<div class="login-title">Log in</div>', unsafe_allow_html=True)
+        st.markdown('<div class="login-sub">Enter your email and we\'ll send you a login code</div>', unsafe_allow_html=True)
         _email_input = st.text_input("Email address")
-        if st.button("Send me a login code"):
+        if st.button("Send me a login code", type="primary"):
             if _email_input:
                 _clean = _email_input.strip().lower()
                 # Always advance to the code-entry screen. The code often sends
@@ -608,14 +626,15 @@ if st.session_state.email is None and not _FREE_MODE:
             else:
                 st.error("Please enter your email.")
     else:
+        st.markdown('<div class="login-title">Check your email</div>', unsafe_allow_html=True)
         st.markdown(
-            f'<div class="login-sub">We emailed a 6-digit code to<br><b>{st.session_state.pending_email}</b></div>',
+            f'<div class="login-sub">We emailed a 6-digit code to<br><b>{html.escape(st.session_state.pending_email or "")}</b></div>',
             unsafe_allow_html=True,
         )
         if st.session_state.get("login_notice"):
             st.info(st.session_state.login_notice)
         _code = st.text_input("Enter the 6-digit code")
-        if st.button("Verify"):
+        if st.button("Verify", type="primary"):
             try:
                 _auth_supabase.auth.verify_otp({
                     "email": st.session_state.pending_email,
@@ -629,7 +648,7 @@ if st.session_state.email is None and not _FREE_MODE:
                 st.rerun()
             except Exception:
                 st.error("Invalid or expired code. Try again.")
-        if st.button("Use a different email"):
+        if st.button("Use a different email", type="secondary"):
             st.session_state.code_sent = False
             st.rerun()
     st.stop()
