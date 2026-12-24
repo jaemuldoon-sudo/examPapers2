@@ -970,20 +970,36 @@ def load_shared_worksheet(ws_id):
 def show_shared_worksheet(ws, key_prefix):
     """Render a shared worksheet with Show Answer buttons."""
     st.caption(f"{ws['topic']} · {ws['difficulty']}")
+    _tag = html.escape(str(ws.get("difficulty") or "").upper())
     for i, q in enumerate(ws.get("questions") or []):
         k = f"{key_prefix}_{ws['id']}_{i}"
-        st.markdown(f"**Question {i + 1}**")
-        st.markdown(q)
+        st.markdown(
+            f"""
+            <div class="aim-qhead">
+              <div class="num">
+                <div class="badge">{i+1}</div>
+                <div class="label">Question</div>
+              </div>
+              <span class="tag">{_tag}</span>
+            </div>
+            <div class="aim-qbody">
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(q)   # separate call so LaTeX ($...$) renders
+        st.markdown('</div>', unsafe_allow_html=True)
 
+        st.markdown('<div class="aim-actions">', unsafe_allow_html=True)
         b1, b2 = st.columns(2)
         with b1:
-            show_ans = st.button("Show Answer", key=f"{k}_ans", use_container_width=True)
+            show_ans = st.button("Show Answer", key=f"{k}_ans", use_container_width=True, type="primary")
         with b2:
             more = st.button("More Like This", key=f"{k}_more", use_container_width=True)
+        st.markdown('</div>', unsafe_allow_html=True)
 
         if show_ans:
             with st.spinner("Working it out..."):
-                st.markdown(generate_answer(q, ws["topic"], ws["difficulty"]))
+                render_answer(generate_answer(q, ws["topic"], ws["difficulty"]))
 
         # keep the extra question on screen so its answer can be shown too
         if more:
@@ -1004,7 +1020,7 @@ def show_shared_worksheet(ws, key_prefix):
             st.markdown(sim)
             if st.button("Show Answer to this one", key=f"{k}_sim_ans"):
                 with st.spinner("Working it out..."):
-                    st.markdown(generate_answer(sim, ws["topic"], ws["difficulty"]))
+                    render_answer(generate_answer(sim, ws["topic"], ws["difficulty"]))
 
 def format_template_for_prompt(templates):
     """Format template questions for inclusion in AI prompt"""
@@ -1592,8 +1608,40 @@ st.markdown("""
     font-weight:800 !important; border-radius:12px !important;
     padding:12px 16px !important; border:none !important;
   }
+  /* answer: green 'solution' header bar + white body */
+  .aim-anshead{
+    background:#e9f8f1; border:1px solid #d7efe4; border-bottom:none;
+    border-radius:14px 14px 0 0; padding:12px 18px; margin-top:12px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .aim-anshead .tick{
+    width:24px; height:24px; border-radius:50%; background:#1f9d6b; color:#fff;
+    display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px;
+  }
+  .aim-anshead .t{font-weight:800; color:#14704d; letter-spacing:.5px; font-size:12.5px; text-transform:uppercase;}
+  .aim-ansbody{
+    background:#ffffff; border:1px solid #eef2f7; border-top:none;
+    border-radius:0 0 14px 14px; padding:14px 20px 16px 20px;
+    font-size:16px; line-height:1.72; margin-bottom:10px;
+    box-shadow:0 8px 24px rgba(18,50,79,.07);
+  }
+  .aim-ansbody p:last-child{margin-bottom:0;}
 </style>
 """, unsafe_allow_html=True)
+
+
+def render_answer(answer_md):
+    """Show an AI solution inside the styled green-header 'Solution' card.
+    The answer text is rendered by st.markdown (separate call) so its $...$
+    LaTeX still renders; we only wrap it in the styled container."""
+    st.markdown(
+        '<div class="aim-anshead"><div class="tick">✓</div>'
+        '<div class="t">Step-by-step solution</div></div>'
+        '<div class="aim-ansbody">',
+        unsafe_allow_html=True,
+    )
+    st.markdown(answer_md)
+    st.markdown('</div>', unsafe_allow_html=True)
 
 
 # -----------------------------
@@ -1787,9 +1835,23 @@ if _FREE_MODE:
     else:
         st.success("Solutions unlocked. Tap **Show Answer** under any question.")
 
+    _ftag = html.escape(str(_free_ws.get("difficulty") or "").upper())
     for _i, _q in enumerate(_free_ws.get("questions") or []):
-        st.markdown(f"**Question {_i + 1}**")
-        st.markdown(_q)
+        st.markdown(
+            f"""
+            <div class="aim-qhead">
+              <div class="num">
+                <div class="badge">{_i+1}</div>
+                <div class="label">Question</div>
+              </div>
+              <span class="tag">{_ftag}</span>
+            </div>
+            <div class="aim-qbody">
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(_q)   # separate call so LaTeX ($...$) renders
+        st.markdown('</div>', unsafe_allow_html=True)
         _k = f"free_{_free_ws['id']}_{_i}"
         _topic, _diff = _free_ws["topic"], _free_ws["difficulty"]
         if _free_email:
@@ -1802,7 +1864,7 @@ if _FREE_MODE:
                     st.session_state[f"{_k}_sim"] = True
             if st.session_state.get(f"{_k}_open"):
                 with st.spinner("Working it out..."):
-                    st.markdown(_free_answer(_q, _topic, _diff))
+                    render_answer(_free_answer(_q, _topic, _diff))
             if st.session_state.get(f"{_k}_sim"):
                 with st.spinner("Writing another question..."):
                     _sim = _free_similar(_q, _topic, _diff, tuple(_free_ws.get("subtopics") or []))
@@ -1816,7 +1878,7 @@ if _FREE_MODE:
                     st.session_state[f"{_k}_sim_open"] = True
                 if st.session_state.get(f"{_k}_sim_open"):
                     with st.spinner("Working it out..."):
-                        st.markdown(_free_answer(_sim, _topic, _diff))
+                        render_answer(_free_answer(_sim, _topic, _diff))
                 st.caption("🔓 Members get a brand-new question every time they tap More Like This.")
         else:
             _b1, _b2 = st.columns(2)
@@ -2265,7 +2327,7 @@ with main_tab1:
             if show_ans:
                 with st.spinner("Working it out..."):
                     ans = generate_answer(q, topic, difficulty)
-                st.markdown(ans)
+                render_answer(ans)
 
             # stable per-question key so the similar question persists across reruns
             _qkey = "main_" + hashlib.md5(q.encode()).hexdigest()
@@ -2288,7 +2350,7 @@ with main_tab1:
                 st.markdown(_sim)
                 if st.button("Show Answer to this one", key=f"{_qkey}_sim_ans"):
                     with st.spinner("Working it out..."):
-                        st.markdown(generate_answer(_sim, topic, difficulty))
+                        render_answer(generate_answer(_sim, topic, difficulty))
 
     else:
         st.info("Choose a topic, pick subtopics, and select mode to begin.")
