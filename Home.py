@@ -502,6 +502,40 @@ def _send_welcome_email(to_email):
         return False
 
 
+# ---------------------------------------------------------------------------
+# JANUARY GIVEAWAY BANNER (thin top bar, auto-hides after the deadline)
+# Shows "sign up free = entry to win". Set GIVEAWAY_DEADLINE (YYYY-MM-DD) in the
+# env to change/extend it; defaults to 31 Jan 2027. After that date it vanishes
+# on its own, so there's nothing to remember to take down.
+# ---------------------------------------------------------------------------
+_GIVEAWAY_DEADLINE = os.getenv("GIVEAWAY_DEADLINE", "2027-01-31")
+
+
+def _giveaway_active():
+    try:
+        _end = datetime.strptime(_GIVEAWAY_DEADLINE, "%Y-%m-%d").date()
+        return datetime.now(timezone.utc).date() <= _end
+    except Exception:
+        return False
+
+
+def _giveaway_banner():
+    """Render the thin giveaway bar if the giveaway is still running."""
+    if not _giveaway_active():
+        return
+    st.markdown(
+        """
+        <div style="background:linear-gradient(90deg,#12324f,#0074d4);
+                    color:#fff;text-align:center;padding:10px 14px;border-radius:12px;
+                    font-size:15px;font-weight:600;margin:0 0 14px 0;">
+          🎁 Sign up free = entry to win 1 of 5 memberships
+          <span style="color:#ffd23f;font-weight:800;"> · ends 31 Jan</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 st.session_state.setdefault("email", None)
 st.session_state.setdefault("code_sent", False)
 
@@ -601,6 +635,8 @@ if st.session_state.email is None and not _FREE_MODE:
         """,
         unsafe_allow_html=True,
     )
+
+    _giveaway_banner()
 
     if not st.session_state.code_sent:
         st.markdown('<div class="login-title">Log in</div>', unsafe_allow_html=True)
@@ -1856,6 +1892,8 @@ if _FREE_MODE:
         _free_ws = load_shared_worksheet(int(_free_id))
     except Exception:
         _free_ws = None
+
+    _giveaway_banner()
 
     st.markdown(
         """
