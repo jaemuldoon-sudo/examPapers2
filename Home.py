@@ -1,6 +1,6 @@
 -- ============================================================
 -- aiMATHS: add per-student level (LCH / LCO / JCH / JCO)
--- Run this once in the Supabase SQL Editor.
+-- Run this once in the Supabase SQL Editor..............
 -- ============================================================
 
 -- 1) The column (nullable, so existing users are fine until tagged)
